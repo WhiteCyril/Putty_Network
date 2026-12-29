@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Putty_Network
+GenericName=SSH and Telnet Client
+Comment=PuTTY with network syntax highlighting (Cisco, Huawei, Eltex, Juniper, Yadro, SNR)
+Exec=putty
+Icon=putty
+Terminal=false
+Categories=Network;RemoteAccess;TerminalEmulator;
+MimeType=x-scheme-handler/ssh;x-scheme-handler/telnet;

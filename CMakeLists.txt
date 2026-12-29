@@ -200,4 +200,6 @@ if(platform STREQUAL unix)
   target_link_libraries(utils charset)
 endif()
 
+include(cmake/putty_network.cmake)
+
 configure_file(cmake/cmake.h.in ${GENERATED_SOURCES_DIR}/cmake.h)

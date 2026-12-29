@@ -1,0 +1,81 @@
+name: Sync Upstream PuTTY Releases
+
+on:
+  schedule:
+    - cron: "0 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      new_release: ${{ steps.check.outputs.new_release }}
+      tag_name: ${{ steps.check.outputs.tag_name }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check and merge new upstream PuTTY release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          CURRENT="$(tr -d '[:space:]' < LATEST.VER)"
+          LATEST="$(git ls-remote --tags --refs https://git.tartarus.org/simon/putty.git \
+            | awk -F/ '{print $3}' \
+            | grep -E '^[0-9]+\.[0-9]+$' \
+            | sort -V \
+            | tail -n 1)"
+
+          echo "Current base: $CURRENT"
+          echo "Latest upstream: $LATEST"
+
+          if [ -z "$LATEST" ] || [ "$CURRENT" = "$LATEST" ] || \
+             [ "$(printf '%s\n%s\n' "$CURRENT" "$LATEST" | sort -V | tail -n 1)" != "$LATEST" ]; then
+            echo "Up to date; skipping build."
+            echo "new_release=false" >> "$GITHUB_OUTPUT"
+            echo "tag_name=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git config user.name "WhiteCyril"
+          git config user.email "169429859+WhiteCyril@users.noreply.github.com"
+
+          git remote add upstream https://git.tartarus.org/simon/putty.git || true
+          git fetch upstream "refs/tags/${LATEST}:refs/tags/${LATEST}"
+
+          if git merge --no-edit "$LATEST"; then
+            TAG="v${LATEST}.0"
+            git push origin main
+            git tag "$TAG"
+            git push origin "$TAG"
+            echo "new_release=true" >> "$GITHUB_OUTPUT"
+            echo "tag_name=${TAG}" >> "$GITHUB_OUTPUT"
+          else
+            git merge --abort || true
+            TITLE="Upstream PuTTY ${LATEST} merge conflict"
+            EXISTING="$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')"
+            if [ -z "$EXISTING" ]; then
+              gh issue create \
+                --title "$TITLE" \
+                --body "A new upstream PuTTY release (**${LATEST}**) is available (current base: **${CURRENT}**), but the automatic merge into \`main\` hit conflicts.\n\nPlease merge manually:\n\`\`\`bash\ngit fetch upstream --tags\ngit merge ${LATEST}\n\`\`\`"
+            fi
+            echo "new_release=false" >> "$GITHUB_OUTPUT"
+            echo "tag_name=" >> "$GITHUB_OUTPUT"
+          fi
+
+  build-and-release:
+    needs: sync
+    if: needs.sync.outputs.new_release == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      publish_release: true
+      tag_name: ${{ needs.sync.outputs.tag_name }}
