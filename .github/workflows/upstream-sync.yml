@@ -7,11 +7,13 @@ on:
 
 permissions:
   contents: write
-  issues: write
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
     outputs:
       new_release: ${{ steps.check.outputs.new_release }}
       tag_name: ${{ steps.check.outputs.tag_name }}
@@ -62,9 +64,10 @@ jobs:
           else
             git merge --abort || true
             TITLE="Upstream PuTTY ${LATEST} merge conflict"
-            EXISTING="$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')"
+            EXISTING="$(gh issue list -R "${{ github.repository }}" --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')"
             if [ -z "$EXISTING" ]; then
               gh issue create \
+                -R "${{ github.repository }}" \
                 --title "$TITLE" \
                 --body "A new upstream PuTTY release (**${LATEST}**) is available (current base: **${CURRENT}**), but the automatic merge into \`main\` hit conflicts.\n\nPlease merge manually:\n\`\`\`bash\ngit fetch upstream --tags\ngit merge ${LATEST}\n\`\`\`"
             fi
@@ -75,6 +78,8 @@ jobs:
   build-and-release:
     needs: sync
     if: needs.sync.outputs.new_release == 'true'
+    permissions:
+      contents: write
     uses: ./.github/workflows/build.yml
     with:
       publish_release: true

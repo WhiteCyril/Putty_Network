@@ -32,6 +32,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag_name != '' && inputs.tag_name || '' }}
 
       - name: Install dependencies
         run: |
@@ -69,6 +71,8 @@ jobs:
 
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag_name != '' && inputs.tag_name || '' }}
 
       - name: Configure and build
         run: |
@@ -96,6 +100,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag_name != '' && inputs.tag_name || '' }}
 
       - name: Configure and build
         run: |
@@ -109,6 +115,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
+          $root = (Get-Location).Path
           $ver = ((Get-Content LATEST.VER -Raw).Trim()) + ".0"
           $stage = "build\stage\Putty_Network-$ver-win64"
           $pkg = "build\pkg"
@@ -126,7 +133,7 @@ jobs:
           $zip.Entries | Select-Object -ExpandProperty FullName
           $zip.Dispose()
 
-          # 2. NSIS Installer EXE
+          # 2. NSIS Installer EXE (pass absolute paths because NSIS resolves relative to .nsi dir)
           $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue).Source
           if (-not $makensis -and (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) {
             $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
@@ -135,7 +142,11 @@ jobs:
             choco install nsis -y --no-progress
             $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
           }
-          & $makensis /DVERSION=$ver "/DSTAGE_DIR=$stage" "/DICON_FILE=windows\puttyins.ico" "/DLICENCE_FILE=LICENCE" "/DOUTFILE=$setupPath" "packaging\windows\installer.nsi"
+          $absStage = Join-Path $root $stage
+          $absIcon = Join-Path $root "windows\puttyins.ico"
+          $absLicence = Join-Path $root "LICENCE"
+          $absSetup = Join-Path $root $setupPath
+          & $makensis /DVERSION=$ver "/DSTAGE_DIR=$absStage" "/DICON_FILE=$absIcon" "/DLICENCE_FILE=$absLicence" "/DOUTFILE=$absSetup" "packaging\windows\installer.nsi"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           if (-not (Test-Path $zipPath)) { throw "Missing portable ZIP: $zipPath" }
@@ -172,5 +183,6 @@ jobs:
             exit 1
           fi
           gh release create "$TAG" dist/* \
+            -R "${{ github.repository }}" \
             --title "Putty_Network ${TAG}" \
             --generate-notes
