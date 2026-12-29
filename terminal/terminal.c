@@ -12,6 +12,7 @@
 #include <assert.h>
 #include "putty.h"
 #include "terminal.h"
+#include "highlight.h"
 
 #define VT52_PLUS
 
@@ -1830,6 +1831,18 @@ void term_reconfig(Terminal *term, Conf *conf)
     }
     if (palette_changed)
         term_notify_palette_changed(term);
+    if (term->hl) {
+        bool old_en = hl_is_enabled(term->hl);
+        bool new_en = conf_get_bool(conf, CONF_colorize);
+        const char *old_prof = hl_profile_name(term->hl);
+        const char *new_prof = conf_get_str(conf, CONF_colorize_profile);
+        if (!new_prof || !*new_prof)
+            new_prof = "auto";
+        if (old_en != new_en || strcmp(old_prof, new_prof) != 0) {
+            hl_reconfigure(term->hl, new_en, new_prof);
+            term_invalidate(term);
+        }
+    }
     term_schedule_tblink(term);
     term_schedule_cblink(term);
     term_copy_stuff_from_conf(term);
@@ -2094,6 +2107,8 @@ Terminal *term_init(Conf *myconf, struct unicode_data *ucsdata, TermWin *win)
     term->win_resize_pending = WIN_RESIZE_NO;
 
     term->bidi_ctx = bidi_new_context();
+    term->hl = hl_create(conf_get_bool(myconf, CONF_colorize),
+                         conf_get_str(myconf, CONF_colorize_profile));
 
     palette_reset(term, false);
 
@@ -2156,6 +2171,7 @@ void term_free(Terminal *term)
     sfree(term->icon_title);
 
     bidi_free_context(term->bidi_ctx);
+    hl_free(term->hl);
 
     /* In case a term_userpass_state is still around */
     if (term->userpass_state)
@@ -6233,6 +6249,9 @@ static void do_paint(Terminal *term)
             newline[j].cc_next = 0;
         }
 
+        if (term->hl)
+            hl_colorize_row(term->hl, newline, term->cols);
+
         /*
          * Now loop over the line again, noting where things have
          * changed.
@@ -6257,7 +6276,9 @@ static void do_paint(Terminal *term)
 
             if (term->disptext[i]->chars[j].chr != newline[j].chr ||
                 (term->disptext[i]->chars[j].attr &~ DATTR_MASK)
-                != newline[j].attr) {
+                != newline[j].attr ||
+                !truecolour_equal(term->disptext[i]->chars[j].truecolour,
+                                  newline[j].truecolour)) {
                 int k;
 
                 if (!dirtyrect) {
@@ -6378,7 +6399,9 @@ static void do_paint(Terminal *term)
 
             do_copy = false;
             if (!termchars_equal_override(&term->disptext[i]->chars[j],
-                                          d, tchar, tattr)) {
+                                          d, tchar, tattr) ||
+                !truecolour_equal(term->disptext[i]->chars[j].truecolour,
+                                  newline[j].truecolour)) {
                 do_copy = true;
                 dirty_run = true;
             }

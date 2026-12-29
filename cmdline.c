@@ -232,20 +232,18 @@ int cmdline_process_param(CmdlineArg *arg, CmdlineArg *nextarg,
              * the default session and never be able to do anything
              * else).
              */
-            if (!strncmp(p, "telnet:", 7)) {
-                /*
-                 * If the argument starts with "telnet:", set the
-                 * protocol to Telnet and process the string as a
-                 * Telnet URL.
-                 */
-
-                /*
-                 * Skip the "telnet:" or "telnet://" prefix.
-                 */
-                p += 7;
-                if (p[0] == '/' && p[1] == '/')
-                    p += 2;
-                conf_set_int(conf, CONF_protocol, PROT_TELNET);
+            if (!strncmp(p, "telnet:", 7) || !strncmp(p, "ssh:", 4)) {
+                if (!strncmp(p, "telnet:", 7)) {
+                    p += 7;
+                    if (p[0] == '/' && p[1] == '/')
+                        p += 2;
+                    conf_set_int(conf, CONF_protocol, PROT_TELNET);
+                } else {
+                    p += 4;
+                    if (p[0] == '/' && p[1] == '/')
+                        p += 2;
+                    conf_set_int(conf, CONF_protocol, PROT_SSH);
+                }
 
                 /*
                  * The next thing we expect is a host name.

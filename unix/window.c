@@ -206,6 +206,8 @@ struct GtkFrontend {
 static void cache_conf_values(GtkFrontend *inst)
 {
     inst->bold_style = conf_get_int(inst->conf, CONF_bold_style);
+    if (conf_get_bool(inst->conf, CONF_colorize))
+        inst->bold_style |= BOLD_STYLE_FONT;
     inst->window_border = conf_get_int(inst->conf, CONF_window_border);
     inst->cursor_type = conf_get_int(inst->conf, CONF_cursor_type);
 #ifdef OSX_META_KEY_CONFIG

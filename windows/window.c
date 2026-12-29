@@ -1445,7 +1445,8 @@ static void init_fonts(WinGuiSeat *wgs, int pick_width, int pick_height)
         wgs->fonts[i] = NULL;
 
     wgs->bold_font_mode =
-        conf_get_int(wgs->conf, CONF_bold_style) & BOLD_STYLE_FONT ?
+        ((conf_get_int(wgs->conf, CONF_bold_style) & BOLD_STYLE_FONT) ||
+         conf_get_bool(wgs->conf, CONF_colorize)) ?
         BOLD_FONT : BOLD_NONE;
     wgs->bold_colours =
         conf_get_int(wgs->conf, CONF_bold_style) & BOLD_STYLE_COLOUR ?
@@ -2518,6 +2519,8 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
                     conf_get_int(prev_conf, CONF_vtmode) ||
                     conf_get_int(wgs->conf, CONF_bold_style) !=
                     conf_get_int(prev_conf, CONF_bold_style) ||
+                    conf_get_bool(wgs->conf, CONF_colorize) !=
+                    conf_get_bool(prev_conf, CONF_colorize) ||
                     resize_action == RESIZE_DISABLED ||
                     resize_action == RESIZE_EITHER ||
                     resize_action != conf_get_int(prev_conf,

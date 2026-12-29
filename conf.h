@@ -946,6 +946,16 @@ CONF_OPTION(bold_style,
     SAVE_KEYWORD("BoldAsColour"),
     STORAGE_ENUM(bold_style),
 )
+CONF_OPTION(colorize,
+    VALUE_TYPE(BOOL),
+    DEFAULT_BOOL(false),
+    SAVE_KEYWORD("Colorize"),
+)
+CONF_OPTION(colorize_profile,
+    VALUE_TYPE(STR),
+    DEFAULT_STR("auto"),
+    SAVE_KEYWORD("ColorizeProfile"),
+)
 CONF_OPTION(colours,
     /*
      * Subkeys in this setting are indexed based on the CONF_COLOUR_*

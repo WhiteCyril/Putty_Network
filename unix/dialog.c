@@ -3956,7 +3956,8 @@ void about_box(void *window)
         char *label_text = dupprintf(
             "%s\n\n%s\n\n%s\n\n%s",
             appname, ver, buildinfo_text,
-            "Copyright " SHORT_COPYRIGHT_DETAILS ". All rights reserved");
+            "Copyright " SHORT_COPYRIGHT_DETAILS ". All rights reserved"
+            "\nPutty_Network - Copyright © 2026 Istomin Cyril");
         w = gtk_label_new(label_text);
         gtk_label_set_justify(GTK_LABEL(w), GTK_JUSTIFY_CENTER);
 #if GTK_CHECK_VERSION(2,0,0)

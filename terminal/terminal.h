@@ -362,6 +362,7 @@ struct terminal_tag {
     bool minimised;
 
     BidiContext *bidi_ctx;
+    struct HighlightCtx *hl;
 
     /* Multi-layered colour palette. The colours from Conf (plus the
      * default xterm-256 ones that don't have Conf ids at all) have

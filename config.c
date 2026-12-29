@@ -10,6 +10,7 @@
 #include "dialog.h"
 #include "storage.h"
 #include "tree234.h"
+#include "highlight.h"
 
 #define PRINTER_DISABLED_STRING "None (printing disabled)"
 
@@ -712,6 +713,32 @@ static void codepage_handler(dlgcontrol *ctrl, dlgparam *dlg,
         conf_set_str(conf, CONF_line_codepage,
                      cp_name(decode_codepage(codepage)));
         sfree(codepage);
+    }
+}
+
+static void colorize_profile_handler(dlgcontrol *ctrl, dlgparam *dlg,
+                                     void *data, int event)
+{
+    Conf *conf = (Conf *)data;
+    if (event == EVENT_REFRESH) {
+        size_t n = 0, i;
+        char **profiles;
+        const char *cur = conf_get_str(conf, CONF_colorize_profile);
+        if (!cur || !*cur)
+            cur = "auto";
+        dlg_update_start(ctrl, dlg);
+        dlg_listbox_clear(ctrl, dlg);
+        profiles = hl_list_profiles(&n);
+        for (i = 0; i < n; i++)
+            dlg_listbox_add(ctrl, dlg, profiles[i]);
+        hl_free_profile_list(profiles, n);
+        dlg_editbox_set(ctrl, dlg, cur);
+        dlg_update_done(ctrl, dlg);
+    } else if (event == EVENT_VALCHANGE) {
+        char *profile = dlg_editbox_get(ctrl, dlg);
+        conf_set_str(conf, CONF_colorize_profile,
+                     (profile && *profile) ? profile : "auto");
+        sfree(profile);
     }
 }
 
@@ -2464,6 +2491,21 @@ void setup_config_box(struct controlbox *b, bool midsession,
                                  colour_handler, P(cd));
     cd->button->column = 1;
     ctrl_columns(s, 1, 100);
+
+    /*
+     * The Window/Colours/Colorization panel.
+     */
+    ctrl_settitle(b, "Window/Colours/Colorization",
+                  "Network CLI syntax highlighting (Putty_Network)");
+
+    s = ctrl_getset(b, "Window/Colours/Colorization", "colorize",
+                    "Syntax highlighting");
+    ctrl_checkbox(s, "Enable syntax colorization", 'e',
+                  HELPCTX(colours_config),
+                  conf_checkbox_handler, I(CONF_colorize));
+    ctrl_combobox(s, "Highlight profile:", 'p', 100,
+                  HELPCTX(colours_config),
+                  colorize_profile_handler, P(NULL), P(NULL));
 
     /*
      * The Connection panel. This doesn't show up if we're in a
