@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*"
+           Name="Putty_Network $(var.Version)"
+           Language="1033"
+           Version="$(var.Version)"
+           Manufacturer="Istomin Cyril"
+           UpgradeCode="8E4A6D12-5C3B-4B9E-9A71-2F6C8D3E1A04">
+
+    <Package InstallerVersion="301"
+             Compressed="yes"
+             InstallScope="perMachine"
+             Platform="x64"
+             Description="Putty_Network $(var.Version) - PuTTY with network syntax highlighting" />
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Putty_Network is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Icon Id="PuttyIcon" SourceFile="$(var.IconFile)" />
+    <Property Id="ARPPRODUCTICON" Value="PuttyIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/WhiteCyril/Putty_Network" />
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLFOLDER" />
+
+    <WixVariable Id="WixUILicenseRtf" Value="$(var.LicenceRtf)" />
+    <UIRef Id="WixUI_FeatureTree" />
+
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFiles64Folder">
+        <Directory Id="INSTALLFOLDER" Name="Putty_Network">
+          <Directory Id="PROFILESDIR" Name="profiles" />
+        </Directory>
+      </Directory>
+
+      <Directory Id="ProgramMenuFolder">
+        <Directory Id="AppMenuFolder" Name="Putty_Network" />
+      </Directory>
+
+      <Directory Id="DesktopFolder" Name="Desktop" />
+    </Directory>
+
+    <ComponentGroup Id="BinariesGroup" Directory="INSTALLFOLDER">
+      <Component Id="Cmp_putty_exe" Guid="*" Win64="yes">
+        <File Id="File_putty_exe" Source="$(var.StageDir)\putty.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="Cmp_puttytel_exe" Guid="*" Win64="yes">
+        <File Id="File_puttytel_exe" Source="$(var.StageDir)\puttytel.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="Cmp_plink_exe" Guid="*" Win64="yes">
+        <File Id="File_plink_exe" Source="$(var.StageDir)\plink.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="Cmp_pscp_exe" Guid="*" Win64="yes">
+        <File Id="File_pscp_exe" Source="$(var.StageDir)\pscp.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="Cmp_psftp_exe" Guid="*" Win64="yes">
+        <File Id="File_psftp_exe" Source="$(var.StageDir)\psftp.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="Cmp_pageant_exe" Guid="*" Win64="yes">
+        <File Id="File_pageant_exe" Source="$(var.StageDir)\pageant.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="Cmp_puttygen_exe" Guid="*" Win64="yes">
+        <File Id="File_puttygen_exe" Source="$(var.StageDir)\puttygen.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="Cmp_pterm_exe" Guid="*" Win64="yes">
+        <File Id="File_pterm_exe" Source="$(var.StageDir)\pterm.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="Cmp_README_md" Guid="*" Win64="yes">
+        <File Id="File_README_md" Source="$(var.StageDir)\README.md" KeyPath="yes" />
+      </Component>
+      <Component Id="Cmp_LICENCE" Guid="*" Win64="yes">
+        <File Id="File_LICENCE" Source="$(var.StageDir)\LICENCE" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <DirectoryRef Id="AppMenuFolder">
+      <Component Id="StartMenuShortcuts" Guid="*">
+        <Shortcut Id="StartMenuPutty"
+                  Name="Putty_Network"
+                  Description="SSH and Telnet client with network syntax highlighting"
+                  Target="[INSTALLFOLDER]putty.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="PuttyIcon"
+                  Advertise="no" />
+        <Shortcut Id="StartMenuPuTTYgen"
+                  Name="PuTTYgen"
+                  Description="SSH key generator"
+                  Target="[INSTALLFOLDER]puttygen.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="PuttyIcon"
+                  Advertise="no" />
+        <Shortcut Id="StartMenuPageant"
+                  Name="Pageant"
+                  Description="SSH authentication agent"
+                  Target="[INSTALLFOLDER]pageant.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="PuttyIcon"
+                  Advertise="no" />
+        <RemoveFolder Id="RemoveAppMenuFolder" On="uninstall" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\WhiteCyril\Putty_Network"
+                       Name="StartMenu"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="*">
+        <Shortcut Id="DesktopPutty"
+                  Name="Putty_Network"
+                  Description="SSH and Telnet client with network syntax highlighting"
+                  Target="[INSTALLFOLDER]putty.exe"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="PuttyIcon"
+                  Advertise="no" />
+        <RegistryValue Root="HKCU"
+                       Key="Software\WhiteCyril\Putty_Network"
+                       Name="Desktop"
+                       Type="integer"
+                       Value="1"
+                       KeyPath="yes" />
+      </Component>
+    </DirectoryRef>
+
+    <DirectoryRef Id="INSTALLFOLDER">
+      <Component Id="UrlHandlers" Guid="*" Win64="yes">
+        <RegistryKey Root="HKLM" Key="Software\Classes\ssh">
+          <RegistryValue Type="string" Value="URL:SSH Protocol" KeyPath="yes" />
+          <RegistryValue Name="URL Protocol" Type="string" Value="" />
+          <RegistryValue Key="DefaultIcon" Type="string" Value="[INSTALLFOLDER]putty.exe,0" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]putty.exe&quot; &quot;%1&quot;" />
+        </RegistryKey>
+        <RegistryKey Root="HKLM" Key="Software\Classes\telnet">
+          <RegistryValue Type="string" Value="URL:Telnet Protocol" />
+          <RegistryValue Name="URL Protocol" Type="string" Value="" />
+          <RegistryValue Key="DefaultIcon" Type="string" Value="[INSTALLFOLDER]putty.exe,0" />
+          <RegistryValue Key="shell\open\command" Type="string" Value="&quot;[INSTALLFOLDER]putty.exe&quot; &quot;%1&quot;" />
+        </RegistryKey>
+      </Component>
+    </DirectoryRef>
+
+    <Feature Id="MainFeature"
+             Title="Putty_Network"
+             Description="Core binaries, syntax highlight profiles, and Start Menu shortcuts."
+             Level="1"
+             Absent="disallow"
+             ConfigurableDirectory="INSTALLFOLDER">
+      <ComponentGroupRef Id="BinariesGroup" />
+      <ComponentGroupRef Id="ProfilesGroup" />
+      <ComponentRef Id="StartMenuShortcuts" />
+    </Feature>
+
+    <Feature Id="DesktopShortcutFeature"
+             Title="Desktop Shortcut"
+             Description="Create a Putty_Network shortcut on the Desktop."
+             Level="1">
+      <ComponentRef Id="DesktopShortcut" />
+    </Feature>
+
+    <Feature Id="UrlHandlersFeature"
+             Title="Register ssh:// and telnet:// URL handlers"
+             Description="Open ssh:// and telnet:// links directly with Putty_Network."
+             Level="2">
+      <ComponentRef Id="UrlHandlers" />
+    </Feature>
+  </Product>
+</Wix>

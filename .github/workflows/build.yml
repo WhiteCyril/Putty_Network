@@ -111,7 +111,7 @@ jobs:
       - name: Run unit tests
         run: ctest --test-dir build -C Release --output-on-failure
 
-      - name: Build portable ZIP and NSIS installer
+      - name: Build portable ZIP and WiX MSI installer
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
@@ -120,7 +120,7 @@ jobs:
           $stage = "build\stage\Putty_Network-$ver-win64"
           $pkg = "build\pkg"
           $zipPath = "$pkg\Putty_Network-$ver-win64-portable.zip"
-          $setupPath = "$pkg\Putty_Network-$ver-win64-setup.exe"
+          $msiPath = "$pkg\Putty_Network-$ver-win64.msi"
 
           cmake --install build --config Release --component putty_network --prefix $stage
           New-Item -ItemType Directory -Force -Path $pkg | Out-Null
@@ -133,24 +133,64 @@ jobs:
           $zip.Entries | Select-Object -ExpandProperty FullName
           $zip.Dispose()
 
-          # 2. NSIS Installer EXE (pass absolute paths because NSIS resolves relative to .nsi dir)
-          $makensis = (Get-Command makensis.exe -ErrorAction SilentlyContinue).Source
-          if (-not $makensis -and (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) {
-            $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          # 2. Native 64-bit Windows Installer MSI (WiX Toolset 3.14)
+          $wixBin = $null
+          if ($env:WIX) {
+            $candidate = Join-Path $env:WIX "bin"
+            if (Test-Path (Join-Path $candidate "candle.exe")) { $wixBin = $candidate }
           }
-          if (-not $makensis) {
-            choco install nsis -y --no-progress
-            $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          if (-not $wixBin -and (Test-Path "C:\Program Files (x86)\WiX Toolset v3.14\bin\candle.exe")) {
+            $wixBin = "C:\Program Files (x86)\WiX Toolset v3.14\bin"
           }
+          if (-not $wixBin) {
+            throw "WiX Toolset 3.14 not found on runner"
+          }
+          Write-Host "Using WiX bin: $wixBin"
+
           $absStage = Join-Path $root $stage
-          $absIcon = Join-Path $root "windows\puttyins.ico"
-          $absLicence = Join-Path $root "LICENCE"
-          $absSetup = Join-Path $root $setupPath
-          & $makensis /DVERSION=$ver "/DSTAGE_DIR=$absStage" "/DICON_FILE=$absIcon" "/DLICENCE_FILE=$absLicence" "/DOUTFILE=$absSetup" "packaging\windows\installer.nsi"
+          $absProfiles = Join-Path $absStage "profiles"
+          $absIcon = Join-Path $root "windows\putty.ico"
+          $absLicenceRtf = Join-Path $root "packaging\windows\licence.rtf"
+          $absMsi = Join-Path $root $msiPath
+
+          & "$wixBin\heat.exe" dir $absProfiles -cg ProfilesGroup -dr PROFILESDIR -gg -srd -sreg -scom -var var.ProfilesDir -out "build\profiles.wxs"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+          & "$wixBin\candle.exe" -arch x64 "-dVersion=$ver" "-dStageDir=$absStage" "-dProfilesDir=$absProfiles" "-dIconFile=$absIcon" "-dLicenceRtf=$absLicenceRtf" -out "build\" "packaging\windows\putty-network.wxs" "build\profiles.wxs"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          & "$wixBin\light.exe" -ext WixUIExtension -cultures:en-us -out $absMsi "build\putty-network.wixobj" "build\profiles.wixobj"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          # 3. Smoke-test real silent install and uninstall on Windows
+          Write-Host "=== Smoke-testing MSI install ==="
+          $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList "/i", "`"$absMsi`"", "/qn", "/l*v", "build\msi-install.log"
+          if ($p.ExitCode -ne 0) {
+            Get-Content "build\msi-install.log" -Tail 80
+            throw "MSI install failed with exit code $($p.ExitCode)"
+          }
+          foreach ($f in @(
+            "C:\Program Files\Putty_Network\putty.exe",
+            "C:\Program Files\Putty_Network\profiles\auto.conf",
+            "C:\Program Files\Putty_Network\profiles\cisco.conf",
+            "C:\Program Files\Putty_Network\profiles\huawei.conf",
+            "C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Putty_Network\Putty_Network.lnk"
+          )) {
+            if (-not (Test-Path $f)) { throw "Expected installed file missing: $f" }
+          }
+
+          Write-Host "=== Smoke-testing MSI uninstall ==="
+          $u = Start-Process msiexec.exe -Wait -PassThru -ArgumentList "/x", "`"$absMsi`"", "/qn", "/l*v", "build\msi-uninstall.log"
+          if ($u.ExitCode -ne 0) {
+            Get-Content "build\msi-uninstall.log" -Tail 80
+            throw "MSI uninstall failed with exit code $($u.ExitCode)"
+          }
+          if (Test-Path "C:\Program Files\Putty_Network\putty.exe") {
+            throw "putty.exe remained after uninstall"
+          }
+
           if (-not (Test-Path $zipPath)) { throw "Missing portable ZIP: $zipPath" }
-          if (-not (Test-Path $setupPath)) { throw "Missing installer EXE: $setupPath" }
+          if (-not (Test-Path $msiPath)) { throw "Missing installer MSI: $msiPath" }
           Get-ChildItem $pkg
 
       - name: Upload Windows artifacts

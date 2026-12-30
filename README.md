@@ -85,8 +85,8 @@ Prebuilt packages are published on the [GitHub Releases](https://github.com/Whit
   ```bash
   sudo dnf install ./putty-network-*.rpm
   ```
-- **Windows x64 — Installer (`-setup.exe`):**
-  Run `Putty_Network-*-win64-setup.exe` to install binaries, `profiles/`, Start Menu shortcuts, optional Desktop shortcut, and optional `ssh://` / `telnet://` URL handlers.
+- **Windows x64 — Installer (`.msi`):**
+  Run `Putty_Network-*-win64.msi` (native 64-bit Windows Installer) to install binaries, `profiles/`, Start Menu shortcuts, optional Desktop shortcut, and optional `ssh://` / `telnet://` URL handlers.
 - **Windows x64 — Portable (`-portable.zip`):**
   Extract `Putty_Network-*-win64-portable.zip` and run `putty.exe` (keep the `profiles/` folder beside `putty.exe` or copy profiles to `%APPDATA%\PuttyNetwork\profiles\`).
 
@@ -133,7 +133,7 @@ git fetch upstream --tags
 git merge 0.86   # replace with the target release tag
 ```
 
-A daily GitHub Actions workflow (`upstream-sync.yml`) checks `LATEST.VER` against upstream tags. When a new PuTTY release appears, it attempts to merge the tag into `main`, tags `v<version>.0`, and automatically triggers `build.yml` to publish `.deb`, `.rpm`, Windows installer `.exe`, and Windows portable `.zip` assets. If a merge conflict occurs, it opens a GitHub Issue instead.
+A daily GitHub Actions workflow (`upstream-sync.yml`) checks `LATEST.VER` against upstream tags. When a new PuTTY release appears, it attempts to merge the tag into `main`, tags `v<version>.0`, and automatically triggers `build.yml` to publish `.deb`, `.rpm`, Windows installer `.msi`, and Windows portable `.zip` assets. If a merge conflict occurs, it opens a GitHub Issue instead.
 
 ## Credits & Licence
 
