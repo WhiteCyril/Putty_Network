@@ -159,7 +159,7 @@ jobs:
           & "$wixBin\candle.exe" -arch x64 "-dVersion=$ver" "-dStageDir=$absStage" "-dProfilesDir=$absProfiles" "-dIconFile=$absIcon" "-dLicenceRtf=$absLicenceRtf" -out "build\" "packaging\windows\putty-network.wxs" "build\profiles.wxs"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-          & "$wixBin\light.exe" -ext WixUIExtension -cultures:en-us -out $absMsi "build\putty-network.wixobj" "build\profiles.wixobj"
+          & "$wixBin\light.exe" -spdb -ext WixUIExtension -cultures:en-us -out $absMsi "build\putty-network.wixobj" "build\profiles.wixobj"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
           # 3. Smoke-test real silent install and uninstall on Windows
@@ -197,7 +197,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: putty-network-windows
-          path: build/pkg/*
+          path: |
+            build/pkg/*.zip
+            build/pkg/*.msi
 
   release:
     if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release == true
@@ -222,7 +224,11 @@ jobs:
             echo "ERROR: Invalid release tag '$TAG'"
             exit 1
           fi
-          gh release create "$TAG" dist/* \
-            -R "${{ github.repository }}" \
-            --title "Putty_Network ${TAG}" \
-            --generate-notes
+          if gh release view "$TAG" -R "${{ github.repository }}" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* -R "${{ github.repository }}" --clobber
+          else
+            gh release create "$TAG" dist/* \
+              -R "${{ github.repository }}" \
+              --title "Putty_Network ${TAG}" \
+              --generate-notes
+          fi
