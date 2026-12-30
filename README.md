@@ -28,17 +28,17 @@ Rendered directly from the compiled C PCRE2 highlight engine (`test_highlight --
   - Non-zero interface error counters highlighted in soft red while `0` counters and table headers stay neutral gray
   - IPv4/IPv6 (strictly avoiding `HH:MM:SS` timestamps), MAC addresses, VRF/VPN-instance/routing-instance tags, BGP AS numbers, and `permit`/`deny`/`accept`/`discard`
 - **External editable `.conf` profiles**: `auto` (multi-vendor combined), `cisco`, `huawei`, `eltex`, `juniper`, `yadro`, `snr`, plus custom user profiles without recompiling.
-- **Cross-platform packaging**: native `.deb` (Debian / Ubuntu), `.rpm` (Fedora / RHEL / Rocky), and portable Windows x64 `.zip` builds via GitHub Actions.
+- **Cross-platform packaging**: native `.deb` (Debian / Ubuntu), `.rpm` (Fedora / RHEL / Rocky), Windows x64 installer (`.msi`), and portable Windows x64 `.zip` builds via GitHub Actions.
 - **URL command-line notation**: `putty ssh://192.168.1.1`, `putty ssh://192.168.1.1:2222`, `putty telnet://192.168.1.1`.
 - **Non-destructive rendering**: highlights are applied at paint time without mutating scrollback buffers, and explicit ANSI / 256 / 24-bit colors sent by remote hosts are preserved.
 
-## How to Enable & Configure
+## Configuration
 
-By default, syntax highlighting is disabled so non-network sessions remain unchanged.
+Syntax highlighting is **enabled by default** with the `auto` multi-vendor profile. To switch to a specific vendor profile or disable highlighting (for example, on non-network sessions):
 
 1. Load **Default Settings** (for all new sessions) or a saved session.
 2. Navigate to **Window -> Colours -> Colorization**.
-3. Check **Enable syntax colorization**.
+3. Toggle **Enable syntax colorization** as desired.
 4. Pick a **Highlight profile** (`auto`, `cisco`, `huawei`, `eltex`, `juniper`, `yadro`, `snr`, or a custom profile name).
 5. Return to **Session** and click **Save**.
 

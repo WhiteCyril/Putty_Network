@@ -13,7 +13,8 @@
              Platform="x64"
              Description="Putty_Network $(var.Version) - PuTTY with network syntax highlighting" />
 
-    <MajorUpgrade DowngradeErrorMessage="A newer version of Putty_Network is already installed." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of Putty_Network is already installed." />
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <Icon Id="PuttyIcon" SourceFile="$(var.IconFile)" />

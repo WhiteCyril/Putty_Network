@@ -948,7 +948,7 @@ CONF_OPTION(bold_style,
 )
 CONF_OPTION(colorize,
     VALUE_TYPE(BOOL),
-    DEFAULT_BOOL(false),
+    DEFAULT_BOOL(true),
     SAVE_KEYWORD("Colorize"),
 )
 CONF_OPTION(colorize_profile,

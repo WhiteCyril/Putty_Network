@@ -6250,7 +6250,7 @@ static void do_paint(Terminal *term)
         }
 
         if (term->hl)
-            hl_colorize_row(term->hl, newline, term->cols);
+            hl_colorize_row(term->hl, newline, term->cols, term->ucsdata);
 
         /*
          * Now loop over the line again, noting where things have

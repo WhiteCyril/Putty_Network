@@ -25,7 +25,9 @@
 #include "terminal/terminal.h"
 #include "highlight.h"
 
-#ifndef _WIN32
+#ifdef _WIN32
+#include <wchar.h>
+#else
 #include <dirent.h>
 #include <unistd.h>
 #endif
@@ -246,23 +248,120 @@ static const HlColor *hl_find_color(const HighlightCtx *ctx, const char *name)
     return NULL;
 }
 
+#ifdef _WIN32
+static bool hl_wcopy(wchar_t *dst, size_t dst_cap, const wchar_t *src)
+{
+    size_t len;
+
+    if (!dst || dst_cap == 0 || !src)
+        return false;
+    len = wcslen(src);
+    if (len >= dst_cap)
+        return false;
+    memcpy(dst, src, (len + 1) * sizeof(wchar_t));
+    return true;
+}
+
+static bool hl_wjoin(wchar_t *dst, size_t dst_cap,
+                     const wchar_t *dir, const wchar_t *leaf)
+{
+    size_t dlen, llen;
+    bool need_sep;
+
+    if (!dst || dst_cap == 0 || !dir || !leaf)
+        return false;
+    dlen = wcslen(dir);
+    llen = wcslen(leaf);
+    if (dlen == 0)
+        return hl_wcopy(dst, dst_cap, leaf);
+    need_sep = (dir[dlen - 1] != L'\\' && dir[dlen - 1] != L'/');
+    if (dlen + (need_sep ? 1 : 0) + llen >= dst_cap)
+        return false;
+    memcpy(dst, dir, dlen * sizeof(wchar_t));
+    if (need_sep)
+        dst[dlen++] = L'\\';
+    memcpy(dst + dlen, leaf, (llen + 1) * sizeof(wchar_t));
+    return true;
+}
+
+static bool hl_get_exe_dir_w(wchar_t *out, size_t out_cap)
+{
+    wchar_t *sep;
+    DWORD len = GetModuleFileNameW(NULL, out, (DWORD)out_cap);
+
+    if (len == 0 || len >= out_cap)
+        return false;
+    sep = wcsrchr(out, L'\\');
+    if (!sep)
+        sep = wcsrchr(out, L'/');
+    if (!sep)
+        return false;
+    *sep = L'\0';
+    return true;
+}
+
+static size_t hl_get_search_dirs_w(wchar_t dirs[HL_MAX_SEARCH_DIRS][HL_MAX_PATH_LEN])
+{
+    size_t count = 0;
+    const wchar_t *env;
+    wchar_t exe_dir[HL_MAX_PATH_LEN];
+
+    env = _wgetenv(L"PUTTY_NETWORK_PROFILES");
+    if (env && *env && count < HL_MAX_SEARCH_DIRS &&
+        hl_wcopy(dirs[count], HL_MAX_PATH_LEN, env)) {
+        count++;
+    }
+
+    env = _wgetenv(L"APPDATA");
+    if (env && *env && count < HL_MAX_SEARCH_DIRS &&
+        hl_wjoin(dirs[count], HL_MAX_PATH_LEN, env, L"PuttyNetwork\\profiles")) {
+        count++;
+    }
+
+    if (hl_get_exe_dir_w(exe_dir, HL_MAX_PATH_LEN) &&
+        count < HL_MAX_SEARCH_DIRS &&
+        hl_wjoin(dirs[count], HL_MAX_PATH_LEN, exe_dir, L"profiles")) {
+        count++;
+    }
+
+    return count;
+}
+
+static FILE *hl_open_profile(const char *profile_name)
+{
+    wchar_t dirs[HL_MAX_SEARCH_DIRS][HL_MAX_PATH_LEN];
+    wchar_t leaf[HL_MAX_PATH_LEN];
+    wchar_t path[HL_MAX_PATH_LEN];
+    size_t ndirs, i, plen;
+    const char *ext = ".conf";
+
+    if (!hl_is_safe_profile_name(profile_name))
+        return NULL;
+
+    plen = strlen(profile_name);
+    if (plen + 6 > HL_MAX_PATH_LEN)
+        return NULL;
+    for (i = 0; i < plen; i++)
+        leaf[i] = (wchar_t)(unsigned char)profile_name[i];
+    for (i = 0; i < 6; i++)
+        leaf[plen + i] = (wchar_t)(unsigned char)ext[i];
+
+    ndirs = hl_get_search_dirs_w(dirs);
+    for (i = 0; i < ndirs; i++) {
+        if (hl_wjoin(path, HL_MAX_PATH_LEN, dirs[i], leaf)) {
+            FILE *fp = _wfopen(path, L"r");
+            if (fp)
+                return fp;
+        }
+    }
+    return NULL;
+}
+#else
 static bool hl_get_exe_dir(char *out, size_t out_size)
 {
     char *sep;
-
-#ifdef _WIN32
-    DWORD len = GetModuleFileNameA(NULL, out, (DWORD)out_size);
-    if (len == 0 || len >= out_size)
-        return false;
-    sep = strrchr(out, '\\');
-    if (!sep)
-        sep = strrchr(out, '/');
-    if (!sep)
-        return false;
-    *sep = '\0';
-    return true;
-#else
     ssize_t len = readlink("/proc/self/exe", out, out_size - 1);
+
     if (len <= 0)
         return false;
     out[len] = '\0';
@@ -274,7 +373,6 @@ static bool hl_get_exe_dir(char *out, size_t out_size)
     else
         *sep = '\0';
     return true;
-#endif
 }
 
 static size_t hl_get_search_dirs(char dirs[HL_MAX_SEARCH_DIRS][HL_MAX_PATH_LEN])
@@ -288,17 +386,6 @@ static size_t hl_get_search_dirs(char dirs[HL_MAX_SEARCH_DIRS][HL_MAX_PATH_LEN])
         snprintf(dirs[count++], HL_MAX_PATH_LEN, "%s", env);
     }
 
-#ifdef _WIN32
-    env = getenv("APPDATA");
-    if (env && *env && count < HL_MAX_SEARCH_DIRS) {
-        snprintf(dirs[count++], HL_MAX_PATH_LEN,
-                 "%s\\PuttyNetwork\\profiles", env);
-    }
-    if (hl_get_exe_dir(exe_dir, sizeof(exe_dir)) &&
-        count < HL_MAX_SEARCH_DIRS) {
-        snprintf(dirs[count++], HL_MAX_PATH_LEN, "%s\\profiles", exe_dir);
-    }
-#else
     env = getenv("XDG_CONFIG_HOME");
     if (env && *env && count < HL_MAX_SEARCH_DIRS) {
         snprintf(dirs[count++], HL_MAX_PATH_LEN,
@@ -328,7 +415,6 @@ static size_t hl_get_search_dirs(char dirs[HL_MAX_SEARCH_DIRS][HL_MAX_PATH_LEN])
         snprintf(dirs[count++], HL_MAX_PATH_LEN,
                  "%s", PUTTY_NETWORK_PROFILES_DIR);
     }
-#endif
 
     return count;
 }
@@ -344,17 +430,17 @@ static FILE *hl_open_profile(const char *profile_name)
 
     ndirs = hl_get_search_dirs(dirs);
     for (i = 0; i < ndirs; i++) {
-#ifdef _WIN32
-        snprintf(path, sizeof(path), "%s\\%s.conf", dirs[i], profile_name);
-#else
-        snprintf(path, sizeof(path), "%s/%s.conf", dirs[i], profile_name);
-#endif
-        FILE *fp = fopen(path, "r");
-        if (fp)
-            return fp;
+        int n = snprintf(path, sizeof(path), "%s/%s.conf",
+                         dirs[i], profile_name);
+        if (n > 0 && (size_t)n < sizeof(path)) {
+            FILE *fp = fopen(path, "r");
+            if (fp)
+                return fp;
+        }
     }
     return NULL;
 }
+#endif
 
 static void hl_add_rule(HighlightCtx *ctx, const HlColor *col,
                         const char *pattern, uint32_t options,
@@ -649,7 +735,8 @@ static void hl_match_line(HighlightCtx *ctx, const char *line, size_t len)
     }
 }
 
-void hl_colorize_row(HighlightCtx *ctx, termchar *row, int cols)
+void hl_colorize_row(HighlightCtx *ctx, termchar *row, int cols,
+                     const struct unicode_data *ucsdata)
 {
     int i;
     size_t len;
@@ -663,6 +750,18 @@ void hl_colorize_row(HighlightCtx *ctx, termchar *row, int cols)
 
     for (i = 0; i < cols; i++) {
         unsigned long chr = row[i].chr;
+        if (DIRECT_FONT(chr)) {
+            if (ucsdata) {
+                if ((chr & CSET_MASK) == CSET_ACP)
+                    chr = (unsigned long)ucsdata->unitab_font[chr & 0xFF];
+                else if ((chr & CSET_MASK) == CSET_OEMCP)
+                    chr = (unsigned long)ucsdata->unitab_oemcp[chr & 0xFF];
+            }
+            if (DIRECT_FONT(chr))
+                chr &= 0xFF;
+        } else if ((chr & CSET_MASK) == CSET_ASCII) {
+            chr &= 0xFF;
+        }
         if (chr >= 0x20 && chr < 0x7f)
             ctx->line_buf[i] = (char)chr;
         else
@@ -789,28 +888,52 @@ static int hl_cmp_profile_names(const void *a, const void *b)
 
 char **hl_list_profiles(size_t *out_count)
 {
-    char dirs[HL_MAX_SEARCH_DIRS][HL_MAX_PATH_LEN];
     size_t ndirs, i;
     char **list = NULL;
     size_t count = 0, cap = 0;
 
-    ndirs = hl_get_search_dirs(dirs);
-    for (i = 0; i < ndirs; i++) {
 #ifdef _WIN32
-        char pattern[HL_MAX_PATH_LEN];
-        WIN32_FIND_DATAA ffd;
+    wchar_t dirs[HL_MAX_SEARCH_DIRS][HL_MAX_PATH_LEN];
+
+    ndirs = hl_get_search_dirs_w(dirs);
+    for (i = 0; i < ndirs; i++) {
+        wchar_t pattern[HL_MAX_PATH_LEN];
+        WIN32_FIND_DATAW ffd;
         HANDLE hFind;
 
-        snprintf(pattern, sizeof(pattern), "%s\\*.conf", dirs[i]);
-        hFind = FindFirstFileA(pattern, &ffd);
+        if (!hl_wjoin(pattern, HL_MAX_PATH_LEN, dirs[i], L"*.conf"))
+            continue;
+        hFind = FindFirstFileW(pattern, &ffd);
         if (hFind != INVALID_HANDLE_VALUE) {
             do {
-                if (!(ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-                    hl_list_add_unique(&list, &count, &cap, ffd.cFileName);
-            } while (FindNextFileA(hFind, &ffd) != 0);
+                if (!(ffd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+                    char fname[HL_MAX_PATH_LEN];
+                    size_t k = 0;
+                    bool ascii_ok = true;
+
+                    while (ffd.cFileName[k] != L'\0') {
+                        if (k + 1 >= HL_MAX_PATH_LEN ||
+                            ffd.cFileName[k] >= 0x80) {
+                            ascii_ok = false;
+                            break;
+                        }
+                        fname[k] = (char)ffd.cFileName[k];
+                        k++;
+                    }
+                    if (ascii_ok) {
+                        fname[k] = '\0';
+                        hl_list_add_unique(&list, &count, &cap, fname);
+                    }
+                }
+            } while (FindNextFileW(hFind, &ffd) != 0);
             FindClose(hFind);
         }
+    }
 #else
+    char dirs[HL_MAX_SEARCH_DIRS][HL_MAX_PATH_LEN];
+
+    ndirs = hl_get_search_dirs(dirs);
+    for (i = 0; i < ndirs; i++) {
         DIR *dir = opendir(dirs[i]);
         if (dir) {
             struct dirent *ent;
@@ -818,8 +941,8 @@ char **hl_list_profiles(size_t *out_count)
                 hl_list_add_unique(&list, &count, &cap, ent->d_name);
             closedir(dir);
         }
-#endif
     }
+#endif
 
     if (count == 0) {
         hl_list_add_unique(&list, &count, &cap, "auto.conf");

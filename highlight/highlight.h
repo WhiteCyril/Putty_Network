@@ -18,6 +18,7 @@ extern "C" {
 
 typedef struct HighlightCtx HighlightCtx;
 typedef struct termchar termchar;
+struct unicode_data;
 
 typedef struct HlCellStyle {
     bool set;
@@ -48,7 +49,8 @@ size_t hl_rule_count(const HighlightCtx *ctx);
  * Cells that already have a non-default ANSI/256/truecolour foreground are
  * left untouched so remote application colors are preserved.
  */
-void hl_colorize_row(HighlightCtx *ctx, termchar *row, int cols);
+void hl_colorize_row(HighlightCtx *ctx, termchar *row, int cols,
+                     const struct unicode_data *ucsdata);
 
 /*
  * Evaluate rules against a plain ASCII/UTF-8 line string and fill out_cells.

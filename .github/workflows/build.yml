@@ -42,7 +42,14 @@ jobs:
 
       - name: Configure and build
         run: |
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          TAG="${{ inputs.tag_name || github.ref_name }}"
+          if [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            VER="${BASH_REMATCH[1]}"
+          else
+            VER="$(tr -d '[:space:]' < LATEST.VER).0"
+          fi
+          echo "Package version: $VER"
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DPUTTY_NETWORK_VERSION="$VER"
           cmake --build build
 
       - name: Run unit tests
@@ -76,7 +83,14 @@ jobs:
 
       - name: Configure and build
         run: |
-          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          TAG="${{ inputs.tag_name || github.ref_name }}"
+          if [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            VER="${BASH_REMATCH[1]}"
+          else
+            VER="$(tr -d '[:space:]' < LATEST.VER).0"
+          fi
+          echo "Package version: $VER"
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DPUTTY_NETWORK_VERSION="$VER"
           cmake --build build
 
       - name: Run unit tests
@@ -104,19 +118,48 @@ jobs:
           ref: ${{ inputs.tag_name != '' && inputs.tag_name || '' }}
 
       - name: Configure and build
+        shell: pwsh
         run: |
-          cmake -B build -A x64 -DCMAKE_BUILD_TYPE=Release
+          $ErrorActionPreference = "Stop"
+          $tag = "${{ inputs.tag_name || github.ref_name }}"
+          if ($tag -match '^v(\d+\.\d+\.\d+)$') {
+            $ver = $Matches[1]
+          } else {
+            $ver = ((Get-Content LATEST.VER -Raw).Trim()) + ".0"
+          }
+          Write-Host "Package version: $ver"
+          "PUTTY_NETWORK_VER=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          cmake -B build -A x64 -DCMAKE_BUILD_TYPE=Release "-DPUTTY_NETWORK_VERSION=$ver"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run unit tests
         run: ctest --test-dir build -C Release --output-on-failure
+
+      - name: Smoke-test exe-relative profile loading on Cyrillic path
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $smoke = Join-Path (Get-Location).Path "build\win_smoke\Тест"
+          $smokeProfiles = Join-Path $smoke "profiles"
+          New-Item -ItemType Directory -Force -Path $smokeProfiles | Out-Null
+          Copy-Item "build\Release\test_highlight.exe" $smoke -Force
+          Copy-Item "profiles\*.conf" $smokeProfiles -Force
+          Remove-Item Env:PUTTY_NETWORK_PROFILES -ErrorAction SilentlyContinue
+          Remove-Item Env:APPDATA -ErrorAction SilentlyContinue
+          & (Join-Path $smoke "test_highlight.exe")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build portable ZIP and WiX MSI installer
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
           $root = (Get-Location).Path
-          $ver = ((Get-Content LATEST.VER -Raw).Trim()) + ".0"
+          $ver = $env:PUTTY_NETWORK_VER
+          if (-not $ver) {
+            $ver = ((Get-Content LATEST.VER -Raw).Trim()) + ".0"
+          }
           $stage = "build\stage\Putty_Network-$ver-win64"
           $pkg = "build\pkg"
           $zipPath = "$pkg\Putty_Network-$ver-win64-portable.zip"
